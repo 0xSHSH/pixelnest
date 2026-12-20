@@ -1,0 +1,33 @@
+name: PixelNest
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - if: runner.os != 'Windows'
+        run: ./mvnw -B -ntp clean verify
+      - if: runner.os == 'Windows'
+        run: .\mvnw.cmd -B -ntp clean verify
+      - name: Launch packaged editor
+        if: runner.os == 'Linux'
+        run: |
+          timeout 45s xvfb-run -a java -Dprism.order=sw -jar target/PixelNest.jar --screenshot=target/window.png
+          test -s target/window.png
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PixelNest-${{ runner.os }}-${{ runner.arch }}
+          path: target/PixelNest.jar
+          if-no-files-found: error
